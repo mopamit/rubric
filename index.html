@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מחוון ריקוד החלקיקים</title>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- html2canvas for screenshot -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f0f9ff;
+        }
+
+        .range-input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: #0ea5e9;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .range-input::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            background: #0ea5e9;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        /* Print/Capture specific styles */
+        .capture-mode {
+            background-color: white !important;
+            padding: 40px !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            width: 800px !important; /* Fixed width for consistent image */
+            margin: 0 auto !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        const App = () => {
+            const [groupName, setGroupName] = useState('מוצק'); // Default to Solid
+            const [evaluatorName, setEvaluatorName] = useState('');
+            const [feedback, setFeedback] = useState('');
+            const [scores, setScores] = useState({
+                criterion1: 1,
+                criterion2: 1,
+                criterion3: 1
+            });
+            const [isGeneratingInfo, setIsGeneratingInfo] = useState(false);
+
+            const captureRef = useRef(null);
+
+            const criteria = [
+                {
+                    id: 'criterion1',
+                    title: 'תיאור התנועה',
+                    levels: {
+                        1: 'התנועה לא משקפת את תנועת החלקיקים',
+                        2: 'התנועה משקפת חלקית את תנועת החלקיקים',
+                        3: 'התנועה משקפת במדויק את תנועת החלקיקים'
+                    }
+                },
+                {
+                    id: 'criterion2',
+                    title: 'סידור החלקיקים',
+                    levels: {
+                        1: 'אין סדר ברור בין החלקיקים / לא תואם את מצב הצבירה',
+                        2: 'סידור חלקי או לא עקבי בהתאם למצב הצבירה',
+                        3: 'סידור החלקיקים ברור ועקבי, ותואם את מצב הצבירה'
+                    }
+                },
+                {
+                    id: 'criterion3',
+                    title: 'מוזיקה',
+                    levels: {
+                        1: 'המוזיקה אינה תואמת את מצב הצבירה',
+                        2: 'המוזיקה מתאימה חלקית למצב הצבירה',
+                        3: 'המוזיקה משרתת היטב את אפיון מצב הצבירה'
+                    }
+                }
+            ];
+
+            const handleScoreChange = (criterionId, value) => {
+                setScores(prev => ({
+                    ...prev,
+                    [criterionId]: parseInt(value)
+                }));
+            };
+
+            const calculateTotal = () => {
+                return Object.values(scores).reduce((a, b) => a + b, 0);
+            };
+
+            const downloadImage = async () => {
+                if (!captureRef.current) return;
+                
+                setIsGeneratingInfo(true);
+                
+                const element = captureRef.current;
+                const originalStyle = element.style.cssText;
+                
+                element.style.width = '800px'; 
+                element.style.margin = '0 auto';
+                element.style.backgroundColor = '#ffffff';
+                
+                try {
+                    const canvas = await html2canvas(element, {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        windowWidth: 1000
+                    });
+                    
+                    const image = canvas.toDataURL("image/png");
+                    const link = document.createElement('a');
+                    link.href = image;
+                    link.download = `הערכת_ריקוד_החלקיקים_${groupName}.png`;
+                    link.click();
+                } catch (err) {
+                    console.error("Error generating image:", err);
+                    alert("אירעה שגיאה ביצירת התמונה");
+                } finally {
+                    element.style.cssText = originalStyle;
+                    setIsGeneratingInfo(false);
+                }
+            };
+
+            // Icons
+            const UserIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+            const GroupIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>;
+            const DownloadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
+
+            return (
+                <div className="min-h-screen py-8 px-4 flex flex-col items-center justify-center">
+                    
+                    {/* Main Card to Capture */}
+                    <div 
+                        ref={captureRef}
+                        className="bg-white rounded-xl shadow-xl p-6 md:p-8 max-w-2xl w-full border border-gray-100"
+                    >
+                        <header className="text-center mb-8 border-b border-gray-100 pb-6">
+                            <h1 className="text-3xl font-bold text-sky-700 mb-2">מחוון ריקוד החלקיקים</h1>
+                            <p className="text-gray-500 text-sm">הערכה לביצועים: מוצק, נוזל וגז</p>
+                        </header>
+
+                        {/* Input Fields */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                            <div className="bg-sky-50 p-4 rounded-lg">
+                                <label className="block text-sm font-medium text-sky-800 mb-2 flex items-center gap-2">
+                                    <UserIcon /> שם המעריכים/קבוצה מעריכה:
+                                </label>
+                                <input 
+                                    type="text" 
+                                    value={evaluatorName}
+                                    onChange={(e) => setEvaluatorName(e.target.value)}
+                                    className="w-full p-2 border border-sky-200 rounded focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                                    placeholder="הכנס שם..."
+                                />
+                            </div>
+                            <div className="bg-sky-50 p-4 rounded-lg">
+                                <label className="block text-sm font-medium text-sky-800 mb-2 flex items-center gap-2">
+                                    <GroupIcon /> הקבוצה המוערכת (מצב צבירה):
+                                </label>
+                                <select 
+                                    value={groupName}
+                                    onChange={(e) => setGroupName(e.target.value)}
+                                    className="w-full p-2 border border-sky-200 rounded focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                                >
+                                    <option value="מוצק">מוצק</option>
+                                    <option value="נוזל">נוזל</option>
+                                    <option value="גז">גז</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Criteria List */}
+                        <div className="space-y-6">
+                            {criteria.map((criterion, index) => (
+                                <div key={criterion.id} className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow">
+                                    <div className="flex justify-between items-start mb-3">
+                                        <h3 className="font-bold text-gray-800 text-lg">{index + 1}. {criterion.title}</h3>
+                                        <div className="bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-full">
+                                            ציון: {scores[criterion.id]}
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="space-y-3">
+                                        <input 
+                                            type="range" 
+                                            min="1" 
+                                            max="3" 
+                                            step="1"
+                                            value={scores[criterion.id]}
+                                            onChange={(e) => handleScoreChange(criterion.id, e.target.value)}
+                                            className="range-input w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                        />
+                                        
+                                        <div className="flex justify-between text-xs md:text-sm text-gray-600 mt-2 gap-2">
+                                            <div className={`flex-1 p-2 rounded text-center transition-colors ${scores[criterion.id] === 1 ? 'bg-red-100 text-red-800 font-bold border border-red-200' : 'bg-gray-50'}`}>
+                                                <div className="font-bold mb-1">רמה בסיסית (1)</div>
+                                                {criterion.levels[1]}
+                                            </div>
+                                            <div className={`flex-1 p-2 rounded text-center transition-colors ${scores[criterion.id] === 2 ? 'bg-yellow-100 text-yellow-800 font-bold border border-yellow-200' : 'bg-gray-50'}`}>
+                                                <div className="font-bold mb-1">רמה בינונית (2)</div>
+                                                {criterion.levels[2]}
+                                            </div>
+                                            <div className={`flex-1 p-2 rounded text-center transition-colors ${scores[criterion.id] === 3 ? 'bg-green-100 text-green-800 font-bold border border-green-200' : 'bg-gray-50'}`}>
+                                                <div className="font-bold mb-1">רמה גבוהה (3)</div>
+                                                {criterion.levels[3]}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Total Score */}
+                        <div className="mt-8 bg-sky-900 text-white p-6 rounded-xl flex justify-between items-center shadow-lg">
+                            <div>
+                                <h2 className="text-xl font-bold">סך הכל ניקוד</h2>
+                                <p className="text-sky-200 text-sm">מתוך 9 נקודות אפשריות</p>
+                            </div>
+                            <div className="text-4xl font-bold bg-white text-sky-900 w-20 h-20 rounded-full flex items-center justify-center">
+                                {calculateTotal()}
+                            </div>
+                        </div>
+
+                        {/* Feedback Section */}
+                        <div className="mt-6">
+                            <label className="block text-sm font-medium text-gray-700 mb-2 font-bold">
+                                נימוק הבחירה (חובה):
+                            </label>
+                            <textarea 
+                                value={feedback}
+                                onChange={(e) => setFeedback(e.target.value)}
+                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none min-h-[100px] bg-yellow-50"
+                                placeholder="כתבו כאן את הנימוק לבחירת הדירוגים..."
+                            />
+                        </div>
+                        
+                        <div className="mt-4 text-center text-gray-400 text-xs">
+                            נוצר באמצעות מחולל מחוונים אינטראקטיבי
+                        </div>
+                    </div>
+
+                    {/* Action Buttons (Not Captured) */}
+                    <div className="mt-8 mb-12">
+                        <button 
+                            onClick={downloadImage}
+                            disabled={isGeneratingInfo}
+                            className={`flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105 ${isGeneratingInfo ? 'opacity-70 cursor-wait' : ''}`}
+                        >
+                            {isGeneratingInfo ? 'מייצר תמונה...' : (
+                                <>
+                                    <DownloadIcon /> שמירה כתמונה
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
