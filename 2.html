@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת מחוונים דיגיטלית</title>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- html2canvas for screenshot -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        /* סגנון מותאם לבחירת רמות */
+        .level-card {
+            transition: all 0.2s ease;
+        }
+        
+        .level-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .level-card.selected {
+            border: 2px solid;
+            transform: scale(1.02);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* התאמה לצילום מסך */
+        .capture-mode {
+            width: 1100px !important; /* רוחב רחב יותר ל-4 עמודות */
+            margin: 0 auto !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+            background-color: white !important;
+            padding: 40px !important;
+        }
+        
+        .hide-on-capture {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useMemo } = React;
+
+        // ==========================================
+        // ערוך את האזור הזה בהתאם למסמך ה-Google Doc שלך
+        // ==========================================
+        const RUBRIC_DATA = {
+            title: "מחוון להערכת תוצר - שימור המסה ומודל החלקיקים", 
+            subtitle: "קריטריונים להערכת מודלים והסברים מדעיים",
+            
+            // הגדרת הקריטריונים לפי התמונה שצורפה
+            criteria: [
+                {
+                    id: 'c1',
+                    title: 'דיוק מדעי',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'התיאור שגוי או אינו מתאר תהליך פיזיקלי בצורה מדעית.' },
+                        { score: 2, text: 'תיאור התהליך חלקי או מכיל אי-דיוקים משמעותיים.' },
+                        { score: 3, text: 'תיאור התהליך מדויק ברובו, ייתכנו אי-דיוקים קלים.' },
+                        { score: 4, text: 'התוצר מתאר את התהליך הפיזיקלי בצורה מדויקת, כולל ייצוג נכון של שינויים במצב הצבירה או הפיזור של החומר.' }
+                    ]
+                },
+                {
+                    id: 'c2',
+                    title: 'שימוש במודל החלקיקים',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'אין שימוש במודל החלקיקים או שימוש שגוי לחלוטין.' },
+                        { score: 2, text: 'שימוש חלקי במודל (חסרים חלקיקים, גודל משתנה).' },
+                        { score: 3, text: 'שימוש נכון ברובו, אך יש חריגות קלות בסידור או בתנועה.' },
+                        { score: 4, text: 'הייצוג כולל חלקיקים לפני ואחרי השינוי, תוך שמירה על מספר קבוע וגודל. הסדר, התנועה והמרחקים משקפים את מצב החומר.' }
+                    ]
+                },
+                {
+                    id: 'c3',
+                    title: 'בהירות ההסבר',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'ההסבר אינו ברור, חסר, או אינו מדעי.' },
+                        { score: 2, text: 'ההסבר מעורפל או שחוק שימור המסה אינו מובן בבירור.' },
+                        { score: 3, text: 'המסר מובן ברובו, אך המסקנה המדעית אינה מפורשת דיה.' },
+                        { score: 4, text: 'המסר המרכזי ברור – חוק שימור המסה מובן דרך ההמחשה, עם מסקנה מדעית מפורשת.' }
+                    ]
+                },
+                {
+                    id: 'c4',
+                    title: 'יצירתיות ויזואלית',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'ויזואליות דלה או חוסר שימוש באמצעים חזותיים.' },
+                        { score: 2, text: 'שימוש בסיסי בכלים חזותיים ללא תרומה משמעותית להבנה.' },
+                        { score: 3, text: 'שימוש טוב בכלים חזותיים התורם להבנה המדעית.' },
+                        { score: 4, text: 'נעשה שימוש יצירתי בכלים חזותיים (צבעים, תנועה, אנימציה, גרפיקה) להגברת ההבנה המדעית.' }
+                    ]
+                },
+                {
+                    id: 'c5',
+                    title: 'קישור לרמת המיקרו',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'אין קישור בין התופעה (מאקרו) להסבר החלקיקי (מיקרו).' },
+                        { score: 2, text: 'הקישור בין המאקרו למיקרו חלש או לא ברור.' },
+                        { score: 3, text: 'קיים קישור בין המאקרו למיקרו, אך הוא אינו מלא או רציף.' },
+                        { score: 4, text: 'התוצר מקשר בין מה שנראה (מאקרו – התופעה) לבין ההסבר ברמה החלקיקית (מיקרו).' }
+                    ]
+                },
+                {
+                    id: 'c6',
+                    title: 'שימור המסה',
+                    description: '',
+                    levels: [
+                        { score: 1, text: 'התהליך מתאר שינוי מסה (יצירה או היעלמות חלקיקים).' },
+                        { score: 2, text: 'אין הקפדה עקבית על שימור המסה במערכת.' },
+                        { score: 3, text: 'המסה נשמרת ברוב התהליך, אי-דיוקים קלים.' },
+                        { score: 4, text: 'ניכר שהמסה נשמרת בתהליך המתואר, אין תוספת או גריעה של חלקיקים במערכת הסגורה.' }
+                    ]
+                }
+            ]
+        };
+        // ==========================================
+        // סוף אזור העריכה
+        // ==========================================
+
+        const App = () => {
+            const [evaluatorName, setEvaluatorName] = useState('');
+            const [evaluatedSubject, setEvaluatedSubject] = useState('');
+            const [feedback, setFeedback] = useState('');
+            const [scores, setScores] = useState({});
+            const [isGenerating, setIsGenerating] = useState(false);
+            const captureRef = useRef(null);
+
+            // אתחול ציונים ראשוני
+            useMemo(() => {
+                const initialScores = {};
+                RUBRIC_DATA.criteria.forEach(c => {
+                    initialScores[c.id] = 1; // ברירת מחדל לציון הנמוך ביותר
+                });
+                setScores(prev => ({...initialScores, ...prev}));
+            }, []);
+
+            const handleScoreSelect = (criterionId, score) => {
+                setScores(prev => ({
+                    ...prev,
+                    [criterionId]: score
+                }));
+            };
+
+            const calculateTotal = () => {
+                return Object.values(scores).reduce((a, b) => a + b, 0);
+            };
+
+            const maxPossibleScore = RUBRIC_DATA.criteria.reduce((acc, curr) => {
+                const maxLevel = Math.max(...curr.levels.map(l => l.score));
+                return acc + maxLevel;
+            }, 0);
+
+            const downloadImage = async () => {
+                if (!captureRef.current) return;
+                setIsGenerating(true);
+                
+                const element = captureRef.current;
+                
+                // Add capture class for styling
+                element.classList.add('capture-mode');
+                
+                try {
+                    // Wait a brief moment for styles to apply
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    
+                    const canvas = await html2canvas(element, {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        windowWidth: 1400 // התאמה לרוחב הרחב יותר
+                    });
+                    
+                    const image = canvas.toDataURL("image/png");
+                    const link = document.createElement('a');
+                    link.href = image;
+                    link.download = `הערכה_${evaluatedSubject || 'מדעים'}.png`;
+                    link.click();
+                } catch (err) {
+                    console.error("Error generating image:", err);
+                    alert("שגיאה ביצירת התמונה");
+                } finally {
+                    element.classList.remove('capture-mode');
+                    setIsGenerating(false);
+                }
+            };
+
+            // Helper for color coding based on relative score (low/med/high)
+            const getLevelColor = (levelIndex, totalLevels, isSelected) => {
+                if (!isSelected) return 'bg-white border-gray-200 text-gray-600 hover:border-blue-300';
+                
+                const ratio = levelIndex / (totalLevels - 1);
+                
+                if (ratio <= 0.25) return 'bg-red-50 border-red-500 text-red-900 shadow-red-100'; // 1
+                if (ratio <= 0.5) return 'bg-orange-50 border-orange-500 text-orange-900 shadow-orange-100'; // 2
+                if (ratio <= 0.75) return 'bg-yellow-50 border-yellow-500 text-yellow-900 shadow-yellow-100'; // 3
+                return 'bg-green-50 border-green-500 text-green-900 shadow-green-100'; // 4
+            };
+
+            return (
+                <div className="min-h-screen py-8 px-4 flex flex-col items-center">
+                    
+                    {/* Main Evaluation Card */}
+                    <div 
+                        ref={captureRef}
+                        className="bg-white rounded-xl shadow-xl border border-gray-200 p-8 max-w-6xl w-full mx-auto"
+                    >
+                        {/* Header */}
+                        <header className="text-center mb-10 border-b border-gray-100 pb-6">
+                            <h1 className="text-3xl font-black text-slate-800 mb-2">{RUBRIC_DATA.title}</h1>
+                            <p className="text-slate-500 font-medium">{RUBRIC_DATA.subtitle}</p>
+                        </header>
+
+                        {/* Input Fields Row */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                            <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                                <label className="block text-sm font-bold text-slate-700 mb-2">
+                                    שם המעריך/ה:
+                                </label>
+                                <input 
+                                    type="text" 
+                                    value={evaluatorName}
+                                    onChange={(e) => setEvaluatorName(e.target.value)}
+                                    className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                                    placeholder="הקלד שם..."
+                                />
+                            </div>
+                            <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                                <label className="block text-sm font-bold text-slate-700 mb-2">
+                                    שם המוערך / קבוצה:
+                                </label>
+                                <input 
+                                    type="text" 
+                                    value={evaluatedSubject}
+                                    onChange={(e) => setEvaluatedSubject(e.target.value)}
+                                    className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                                    placeholder="הקלד שם..."
+                                />
+                            </div>
+                        </div>
+
+                        {/* Criteria Grid */}
+                        <div className="space-y-8">
+                            {RUBRIC_DATA.criteria.map((criterion, cIndex) => (
+                                <div key={criterion.id} className="border-b border-gray-100 last:border-0 pb-8 last:pb-0">
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <div className="bg-slate-800 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm">
+                                            {cIndex + 1}
+                                        </div>
+                                        <div>
+                                            <h3 className="font-bold text-lg text-slate-800">{criterion.title}</h3>
+                                            {criterion.description && <p className="text-sm text-slate-500">{criterion.description}</p>}
+                                        </div>
+                                    </div>
+
+                                    {/* שינוי לגריד של 4 עמודות עבור סקאלה 1-4 */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                        {criterion.levels.map((level, lIndex) => {
+                                            const isSelected = scores[criterion.id] === level.score;
+                                            return (
+                                                <button
+                                                    key={lIndex}
+                                                    onClick={() => handleScoreSelect(criterion.id, level.score)}
+                                                    className={`
+                                                        level-card relative p-4 rounded-lg border text-right h-full flex flex-col gap-2 cursor-pointer
+                                                        ${getLevelColor(lIndex, criterion.levels.length, isSelected)}
+                                                    `}
+                                                >
+                                                    <div className="flex justify-between items-center w-full">
+                                                        <span className={`text-xs font-bold px-2 py-1 rounded bg-white/50 border border-black/5`}>
+                                                            {level.score} נק'
+                                                        </span>
+                                                        {isSelected && (
+                                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                                            </svg>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs md:text-sm leading-relaxed">
+                                                        {level.text}
+                                                    </p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Summary Section */}
+                        <div className="mt-10 bg-slate-900 text-white rounded-xl p-6 shadow-lg flex flex-col md:flex-row justify-between items-center gap-6">
+                            <div className="flex-1 w-full">
+                                <label className="block text-sm font-bold text-slate-300 mb-2">
+                                    משוב מילולי / הערות:
+                                </label>
+                                <textarea 
+                                    value={feedback}
+                                    onChange={(e) => setFeedback(e.target.value)}
+                                    className="w-full p-3 text-slate-900 bg-white/95 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none min-h-[80px] text-sm"
+                                    placeholder="הוסף הערות לסיכום..."
+                                />
+                            </div>
+                            <div className="flex flex-col items-center justify-center min-w-[150px] border-r-0 md:border-r border-slate-700 pr-0 md:pr-6">
+                                <span className="text-slate-400 text-sm font-medium uppercase tracking-wider">ציון סופי</span>
+                                <div className="text-5xl font-black mt-1 text-white">
+                                    {calculateTotal()}
+                                    <span className="text-2xl text-slate-500 font-normal">/{maxPossibleScore}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 text-center text-slate-300 text-xs">
+                            נוצר באופן דיגיטלי • {new Date().toLocaleDateString('he-IL')}
+                        </div>
+                    </div>
+
+                    {/* Controls (Hidden in capture) */}
+                    <div className="mt-8 mb-12 flex gap-4">
+                        <button 
+                            onClick={downloadImage}
+                            disabled={isGenerating}
+                            className={`
+                                flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg 
+                                transform transition hover:scale-105 hover:-translate-y-1
+                                ${isGenerating ? 'opacity-70 cursor-wait' : ''}
+                            `}
+                        >
+                            {isGenerating ? (
+                                <span className="flex items-center gap-2">
+                                    <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    מעבד...
+                                </span>
+                            ) : (
+                                <>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    הורד כתמונה
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
